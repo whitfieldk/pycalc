@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Scientific Calculator</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+    }
+
+    .calculator {
+      background: #1e2a3a;
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.06);
+      width: 320px;
+      transition: width 0.25s ease;
+    }
+
+    .calculator.sci-mode { width: 628px; }
+
+    /* Display */
+    .display {
+      background: #0d1b2a;
+      border-radius: 12px;
+      padding: 14px 18px 10px;
+      margin-bottom: 14px;
+      min-height: 88px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: flex-end;
+      border: 1px solid rgba(255,255,255,0.07);
+    }
+
+    .expr {
+      color: rgba(255,255,255,0.35);
+      font-size: 13px;
+      min-height: 18px;
+      text-align: right;
+      word-break: break-all;
+      line-height: 1.3;
+    }
+
+    .value {
+      color: #e8eaf0;
+      font-size: 38px;
+      font-weight: 300;
+      text-align: right;
+      word-break: break-all;
+      line-height: 1.15;
+      letter-spacing: -0.5px;
+    }
+
+    .err {
+      color: #ff6b6b;
+      font-size: 12px;
+      min-height: 16px;
+      text-align: right;
+      margin-top: 2px;
+    }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .btn-mode {
+      background: #533483;
+      color: #e0d0ff;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+      letter-spacing: 0.4px;
+    }
+    .btn-mode:hover { background: #6a44a0; }
+
+    .btn-angle {
+      background: #1b3a4b;
+      color: #7ecfe0;
+      border: 1px solid #2d5a6e;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+      display: none;
+      letter-spacing: 0.4px;
+    }
+    .calculator.sci-mode .btn-angle { display: inline-block; }
+    .btn-angle:hover { background: #255268; }
+
+    /* Layout */
+    .calc-body {
+      display: flex;
+      gap: 12px;
+    }
+
+    /* Scientific panel */
+    .sci-panel {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      width: 284px;
+      flex-shrink: 0;
+    }
+    .calculator.sci-mode .sci-panel { display: flex; }
+
+    .sci-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    /* Main panel */
+    .main-panel { flex: 1; }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    /* Buttons base */
+    button {
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 500;
+      height: 58px;
+      cursor: pointer;
+      transition: transform 0.08s, filter 0.08s;
+      user-select: none;
+    }
+    button:active { transform: scale(0.92); }
+
+    /* Number buttons */
+    .n {
+      background: #253a52;
+      color: #dce8f5;
+    }
+    .n:hover { filter: brightness(1.2); }
+
+    /* Function buttons (C, ±, %) */
+    .f {
+      background: #2e4a6a;
+      color: #b8d4f0;
+    }
+    .f:hover { filter: brightness(1.2); }
+
+    /* Operator buttons */
+    .o {
+      background: #c96a1a;
+      color: #fff;
+    }
+    .o:hover { filter: brightness(1.15); }
+    .o.active {
+      background: #fff;
+      color: #c96a1a;
+    }
+
+    /* Equals */
+    .eq {
+      background: #e07b2a;
+      color: #fff;
+    }
+    .eq:hover { filter: brightness(1.1); }
+
+    /* Scientific buttons */
+    .s {
+      background: #162b3b;
+      color: #7ecfe0;
+      font-size: 13px;
+    }
+    .s:hover { filter: brightness(1.25); }
+
+    /* Label for sci panel section */
+    .sci-label {
+      color: rgba(255,255,255,0.2);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: -4px;
+    }
+  </style>
+</head>
+<body>
+<div class="calculator" id="calc">
+  <div class="display">
+    <div class="expr" id="expr"></div>
+    <div class="value" id="val">0</div>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn-mode" onclick="toggleSci()">Scientific</button>
+    <button class="btn-angle" id="btn-angle" onclick="toggleAngle()">DEG</button>
+  </div>
+
+  <div class="calc-body">
+    <!-- Scientific panel -->
+    <div class="sci-panel" id="sci-panel">
+      <div class="sci-label">Trig</div>
+      <div class="sci-grid">
+        <button class="s" onclick="sciOp('sin')">sin</button>
+        <button class="s" onclick="sciOp('cos')">cos</button>
+        <button class="s" onclick="sciOp('tan')">tan</button>
+        <button class="s" onclick="sciOp('abs')">|x|</button>
+        <button class="s" onclick="sciOp('asin')">sin⁻¹</button>
+        <button class="s" onclick="sciOp('acos')">cos⁻¹</button>
+        <button class="s" onclick="sciOp('atan')">tan⁻¹</button>
+        <button class="s" onclick="setOp('**')">xʸ</button>
+      </div>
+
+      <div class="sci-label" style="margin-top:4px">Functions</div>
+      <div class="sci-grid">
+        <button class="s" onclick="sciOp('log')">log</button>
+        <button class="s" onclick="sciOp('ln')">ln</button>
+        <button class="s" onclick="sciOp('sqrt')">√x</button>
+        <button class="s" onclick="sciOp('sq')">x²</button>
+        <button class="s" onclick="sciOp('inv')">1/x</button>
+        <button class="s" onclick="sciOp('exp')">eˣ</button>
+        <button class="s" onclick="sciOp('fact')">n!</button>
+        <button class="s" onclick="sciOp('pow2')">2ˣ</button>
+      </div>
+
+      <div class="sci-label" style="margin-top:4px">Constants</div>
+      <div class="sci-grid">
+        <button class="s" onclick="insertConst('pi')" style="font-style:italic">π</button>
+        <button class="s" onclick="insertConst('e')" style="font-style:italic">e</button>
+        <button class="s" style="background:transparent;cursor:default;pointer-events:none"></button>
+        <button class="s" style="background:transparent;cursor:default;pointer-events:none"></button>
+      </div>
+    </div>
+
+    <!-- Main button grid -->
+    <div class="main-panel">
+      <div class="btn-grid">
+        <!-- Row 1 -->
+        <button class="f" onclick="clearAll()">C</button>
+        <button class="f" onclick="toggleSign()">+/−</button>
+        <button class="f" onclick="percent()">%</button>
+        <button class="o" onclick="setOp('/')">÷</button>
+        <!-- Row 2 -->
+        <button class="n" onclick="digit('7')">7</button>
+        <button class="n" onclick="digit('8')">8</button>
+        <button class="n" onclick="digit('9')">9</button>
+        <button class="o" onclick="setOp('*')">×</button>
+        <!-- Row 3 -->
+        <button class="n" onclick="digit('4')">4</button>
+        <button class="n" onclick="digit('5')">5</button>
+        <button class="n" onclick="digit('6')">6</button>
+        <button class="o" onclick="setOp('-')">−</button>
+        <!-- Row 4 -->
+        <button class="n" onclick="digit('1')">1</button>
+        <button class="n" onclick="digit('2')">2</button>
+        <button class="n" onclick="digit('3')">3</button>
+        <button class="o" onclick="setOp('+')">+</button>
+        <!-- Row 5 -->
+        <button class="f" onclick="backspace()">⌫</button>
+        <button class="n" onclick="digit('0')">0</button>
+        <button class="n" onclick="decimal()">.</button>
+        <button class="eq" onclick="equals()">=</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let cur = '0';
+  let prev = null;
+  let pendingOp = null;
+  let freshResult = false;
+  let useDeg = true;
+
+  const valEl  = document.getElementById('val');
+  const exprEl = document.getElementById('expr');
+  const errEl  = document.getElementById('err');
+
+  function setDisplay(v) {
+    let s = String(v);
+    if (s.includes('.') && s.length > 13) {
+      const n = parseFloat(v);
+      s = parseFloat(n.toPrecision(10)).toString();
+    }
+    valEl.textContent = s;
+    errEl.textContent = '';
+  }
+
+  function showError(msg) {
+    valEl.textContent = 'Error';
+    errEl.textContent = msg;
+    cur = '0';
+    prev = null;
+    pendingOp = null;
+    freshResult = false;
+    highlightOp(null);
+  }
+
+  function digit(d) {
+    if (freshResult) { cur = d; freshResult = false; exprEl.textContent = ''; }
+    else if (cur === '0') cur = d;
+    else if (cur.length < 15) cur += d;
+    setDisplay(cur);
+    highlightOp(null);
+  }
+
+  function decimal() {
+    if (freshResult) { cur = '0.'; freshResult = false; }
+    else if (!cur.includes('.')) cur += '.';
+    setDisplay(cur);
+  }
+
+  function clearAll() {
+    cur = '0'; prev = null; pendingOp = null; freshResult = false;
+    exprEl.textContent = '';
+    setDisplay('0');
+    highlightOp(null);
+  }
+
+  function backspace() {
+    if (freshResult) return;
+    cur = cur.length > 1 ? cur.slice(0, -1) : '0';
+    setDisplay(cur);
+  }
+
+  function toggleSign() {
+    if (cur === '0') return;
+    cur = cur.startsWith('-') ? cur.slice(1) : '-' + cur;
+    setDisplay(cur);
+  }
+
+  function percent() {
+    cur = String(parseFloat(cur) / 100);
+    setDisplay(cur);
+  }
+
+  function opSym(op) {
+    return { '+': '+', '-': '−', '*': '×', '/': '÷', '**': '^' }[op] || op;
+  }
+
+  function highlightOp(op) {
+    document.querySelectorAll('.o').forEach(b => b.classList.remove('active'));
+    if (op) {
+      document.querySelectorAll('.o').forEach(b => {
+        if (b.textContent === opSym(op)) b.classList.add('active');
+      });
+    }
+  }
+
+  function setOp(op) {
+    if (pendingOp !== null && !freshResult) {
+      doCalc(() => {
+        pendingOp = op;
+        prev = cur;
+        freshResult = false;
+        exprEl.textContent = fmt(prev) + ' ' + opSym(op);
+        highlightOp(op);
+      });
+    } else {
+      prev = cur;
+      pendingOp = op;
+      freshResult = false;
+      exprEl.textContent = fmt(prev) + ' ' + opSym(op);
+      highlightOp(op);
+    }
+  }
+
+  function equals() {
+    if (pendingOp === null || prev === null) return;
+    exprEl.textContent = fmt(prev) + ' ' + opSym(pendingOp) + ' ' + fmt(cur) + ' =';
+    doCalc(() => { pendingOp = null; prev = null; freshResult = true; highlightOp(null); });
+  }
+
+  async function doCalc(onSuccess) {
+    try {
+      const res = await fetch('/api/calc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ num1: parseFloat(prev), operator: pendingOp, num2: parseFloat(cur) })
+      });
+      const data = await res.json();
+      if (data.error) { showError(data.error); }
+      else { cur = String(data.result); setDisplay(cur); if (onSuccess) onSuccess(); }
+    } catch { showError('Network error'); }
+  }
+
+  async function sciOp(op) {
+    const n = parseFloat(cur);
+    exprEl.textContent = op + '(' + fmt(cur) + ')';
+    try {
+      const res = await fetch('/api/calc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ num1: n, operator: op, num2: null, use_degrees: useDeg })
+      });
+      const data = await res.json();
+      if (data.error) { showError(data.error); }
+      else {
+        cur = String(data.result);
+        freshResult = true;
+        pendingOp = null;
+        prev = null;
+        setDisplay(cur);
+      }
+    } catch { showError('Network error'); }
+  }
+
+  async function insertConst(name) {
+    try {
+      const res = await fetch('/api/calc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ num1: 0, operator: name })
+      });
+      const data = await res.json();
+      if (data.result !== undefined) {
+        cur = String(data.result);
+        freshResult = true;
+        exprEl.textContent = name === 'pi' ? 'π' : 'e';
+        setDisplay(cur);
+      }
+    } catch { showError('Network error'); }
+  }
+
+  function fmt(s) {
+    const n = parseFloat(s);
+    if (isNaN(n)) return s;
+    if (Math.abs(n) >= 1e10 || (Math.abs(n) < 1e-6 && n !== 0)) return n.toExponential(4);
+    return s;
+  }
+
+  function toggleSci() {
+    const el = document.getElementById('calc');
+    el.classList.toggle('sci-mode');
+    document.querySelector('.btn-mode').textContent =
+      el.classList.contains('sci-mode') ? 'Basic' : 'Scientific';
+  }
+
+  function toggleAngle() {
+    useDeg = !useDeg;
+    document.getElementById('btn-angle').textContent = useDeg ? 'DEG' : 'RAD';
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key >= '0' && e.key <= '9') digit(e.key);
+    else if (e.key === '.') decimal();
+    else if (e.key === '+') setOp('+');
+    else if (e.key === '-') setOp('-');
+    else if (e.key === '*') setOp('*');
+    else if (e.key === '/') { e.preventDefault(); setOp('/'); }
+    else if (e.key === 'Enter' || e.key === '=') equals();
+    else if (e.key === 'Backspace') backspace();
+    else if (e.key === 'Escape') clearAll();
+  });
+</script>
+</body>
+</html>
